@@ -1,0 +1,67 @@
+from decimal import Decimal, getcontext, ROUND_HALF_UP
+
+getcontext().prec = 40
+
+def power_iterative(g, n):
+    result = Decimal("1")
+    for _ in range(n):
+        result *= g
+    return result
+
+def power_fast(g, n):
+    result = Decimal("1")
+    base = g
+    exponent = n
+    while exponent > 0:
+        if exponent % 2 == 1:
+            result *= base
+        base *= base
+        exponent //= 2
+    return result
+
+def build_power_table(g, maximum_period=600):
+    powers = [Decimal("1")] * (maximum_period + 1)
+    for k in range(1, maximum_period + 1):
+        powers[k] = powers[k - 1] * g
+    return powers
+
+def projected_balance(deposit, growth_factor, periods):
+    return deposit * power_fast(growth_factor, periods)
+
+def projected_balance_from_table(deposit, periods, powers):
+    if periods < 0 or periods >= len(powers):
+        raise ValueError("Period is outside the precomputed table range.")
+    return deposit * powers[periods]
+
+def round_currency(amount):
+    return amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+def main():
+    deposit = Decimal("10000")
+    growth_factor = Decimal("1.05")
+    periods = 12
+
+    iterative_power = power_iterative(growth_factor, periods)
+    fast_power = power_fast(growth_factor, periods)
+    table = build_power_table(growth_factor, 600)
+    table_power = table[periods]
+
+    balance = deposit * fast_power
+    table_balance = projected_balance_from_table(deposit, periods, table)
+
+    print("COMPOUND GROWTH CALCULATION")
+    print("Deposit:", deposit)
+    print("Growth factor:", growth_factor)
+    print("Periods:", periods)
+    print("Iterative power:", iterative_power)
+    print("Fast power:", fast_power)
+    print("Table power:", table_power)
+    print("Projected balance:", round_currency(balance))
+    print("Table balance:", round_currency(table_balance))
+
+    assert abs(iterative_power - fast_power) < Decimal("1e-30")
+    assert abs(fast_power - table_power) < Decimal("1e-30")
+    print("Validation: All three methods produce matching results.")
+
+if __name__ == "__main__":
+    main()
